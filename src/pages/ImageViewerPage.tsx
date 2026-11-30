@@ -8,6 +8,7 @@ import { addTagsToImage } from "../api/ImageApi";
 import { getAllTags } from "../api/TagApi";
 
 const API_URL = import.meta.env.VITE_API_URL;
+const ALBUM_PLAY_INTERVAL_MS = 3000;
 
 function ImageViewerPage() {
   const { id } = useParams();
@@ -16,7 +17,7 @@ function ImageViewerPage() {
   const page = searchParams.get("page") || "0";
 
   const location = useLocation();
-  const { images, index, from: fromState, totalPages } = location.state || {};
+  const { images, index, from: fromState, totalPages, album: isAlbumOrigin } = location.state || {};
   // Lista de origen (ruta + query params). Fallback para accesos directos sin state.
   const from: string = fromState || `/gallery?page=${page}`;
   const isUntaggedOrigin = from.startsWith("/gallery/untagged");
@@ -37,6 +38,9 @@ function ImageViewerPage() {
   const [showTagModal, setShowTagModal] = useState(false);
   const [availableTags, setAvailableTags] = useState<any[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([]);
+  // Modo album: reproduccion automatica tipo flipbook
+  const [playing, setPlaying] = useState(false);
+  const isLastImage = !images || index >= images.length - 1;
 
 
   useEffect(() => {
@@ -168,6 +172,17 @@ function ImageViewerPage() {
     }
   };
 
+  useEffect(() => {
+    if (!playing) return;
+    if (isLastImage) {
+      setPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(nextImage, ALBUM_PLAY_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, index, isLastImage]);
+
   const previousImage = () => {
     if (!images || loadingPage) return;
 
@@ -198,10 +213,10 @@ function ImageViewerPage() {
       </header>
 
       <h1 className="player-title">
-        {images[index]?.title || "Imagen"}
+        {images?.[index]?.title || "Imagen"}
       </h1>
       <div className="current-video-tags">
-        {images[index]?.tags?.map((tag: any) => (
+        {images?.[index]?.tags?.map((tag: any) => (
           <span key={tag.id} className="video-tag-badge">
             {tag.name}
           </span>
@@ -212,7 +227,7 @@ function ImageViewerPage() {
         <img
           className="image-viewer"
           src={imageUrl}
-          alt={images[index]?.title || "Imagen"}
+          alt={images?.[index]?.title || "Imagen"}
         />
       </div>
 
@@ -232,6 +247,16 @@ function ImageViewerPage() {
           >
             Siguiente ⏭
           </button>
+          {isAlbumOrigin && (
+            <button
+              className="back-button"
+              onClick={() => setPlaying(p => !p)}
+              disabled={!playing && isLastImage}
+              data-testid="image-viewer-album-play-button"
+            >
+              {playing ? "⏸ Pausa" : "▶ Reproducir"}
+            </button>
+          )}
         </div>
 
         <button className="back-button delete-button" onClick={handleDelete}>

@@ -13,6 +13,8 @@ import UploadImagePage from "./pages/UploadImagePage";
 import ImageViewerPage from "./pages/ImageViewerPage";
 import MangaListPage from "./pages/MangaListPage";
 import MangaReaderPage from "./pages/MangaReaderPage";
+import AlbumListPage from "./pages/AlbumListPage";
+import AlbumDetailPage from "./pages/AlbumDetailPage";
 
 function App() {
   return (
@@ -116,6 +118,22 @@ function App() {
         element={
           <PrivateRoute>
             <CreateTagPage type="IMAGE" backPath="/gallery/tags" />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/gallery/albums"
+        element={
+          <PrivateRoute>
+            <AlbumListPage />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/gallery/albums/:id"
+        element={
+          <PrivateRoute>
+            <AlbumDetailPage />
           </PrivateRoute>
         }
       />

@@ -32,6 +32,17 @@ const GalleryMenu = () => {
                         className="dropdown-item"
                         onClick={() => {
                             setIsOpen(false);
+                            navigate("/gallery/albums");
+                        }}
+                        data-testid="gallery-menu-albums-button"
+                    >
+                        📚 Álbumes
+                    </button>
+
+                    <button
+                        className="dropdown-item"
+                        onClick={() => {
+                            setIsOpen(false);
                             navigate("/gallery/upload");
                         }}
                     >

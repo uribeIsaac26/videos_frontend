@@ -1,0 +1,368 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+    aceptarMiembro,
+    cambiarPortadaAlbum,
+    cambiarTituloAlbum,
+    confirmarAlbum,
+    getAlbum,
+    getAlbums,
+    moverMiembro,
+    rechazarAlbum,
+    rechazarMiembro,
+    reordenarAlbum,
+} from "../api/ImageAlbumApi";
+import AuthImage from "../components/AuthImage";
+import type { ImageAlbumDetail, ImageAlbumMember, ImageAlbumSummary } from "../types/ImageAlbum";
+import { tituloAlbum } from "../types/ImageAlbum";
+
+function mensajeError(error: unknown, porDefecto: string): string {
+    return error instanceof Error ? error.message : porDefecto;
+}
+
+function AlbumDetailPage() {
+    const { id } = useParams();
+    const albumId = Number(id);
+    const navigate = useNavigate();
+    const location = useLocation();
+    const from: string = location.state?.from || "/gallery/albums";
+
+    const [album, setAlbum] = useState<ImageAlbumDetail | null>(null);
+    const [orden, setOrden] = useState<number[]>([]);           // copia local para drag and drop
+    const [ocupado, setOcupado] = useState(false);
+    const [arrastrando, setArrastrando] = useState<number | null>(null);
+    const [destinoArrastre, setDestinoArrastre] = useState<number | null>(null);
+    const [editandoTitulo, setEditandoTitulo] = useState(false);
+    const [titulo, setTitulo] = useState("");
+    const [imagenAMover, setImagenAMover] = useState<number | null>(null);
+    const [albumesDestino, setAlbumesDestino] = useState<ImageAlbumSummary[]>([]);
+
+    const aplicar = (detalle: ImageAlbumDetail) => {
+        setAlbum(detalle);
+        setOrden(detalle.miembros.map(m => m.imageId));
+        setTitulo(detalle.titulo || "");
+    };
+
+    useEffect(() => {
+        getAlbum(albumId)
+            .then(aplicar)
+            .catch(error => {
+                alert(mensajeError(error, "No se pudo cargar el álbum"));
+                navigate(from, { replace: true });
+            });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [albumId]);
+
+    const ejecutar = async (accion: () => Promise<ImageAlbumDetail | void>, porDefecto: string) => {
+        setOcupado(true);
+        try {
+            const detalle = await accion();
+            if (detalle) aplicar(detalle);
+        } catch (error) {
+            alert(mensajeError(error, porDefecto));
+        } finally {
+            setOcupado(false);
+        }
+    };
+
+    if (!album) {
+        return <div className="page-container"><p className="album-empty">Cargando álbum...</p></div>;
+    }
+
+    const miembros = new Map<number, ImageAlbumMember>(album.miembros.map(m => [m.imageId, m]));
+    const ordenOriginal = album.miembros.map(m => m.imageId);
+    const ordenCambiado = orden.some((imageId, i) => imageId !== ordenOriginal[i]);
+    const bloqueado = ocupado || ordenCambiado;   // con un orden sin guardar solo se puede guardar o descartar
+    const editable = album.estado !== "RECHAZADO";
+
+    // ---------- drag and drop nativo ----------
+    const soltar = (indiceDestino: number) => {
+        if (arrastrando === null || arrastrando === indiceDestino) return;
+        const nuevo = [...orden];
+        const [movido] = nuevo.splice(arrastrando, 1);
+        nuevo.splice(indiceDestino, 0, movido);
+        setOrden(nuevo);
+    };
+
+    const terminarArrastre = () => {
+        setArrastrando(null);
+        setDestinoArrastre(null);
+    };
+
+    // ---------- acciones ----------
+    const verAlbum = (indice: number) => {
+        const images = orden.map(imageId => ({ id: imageId, title: miembros.get(imageId)?.title || "", tags: [] }));
+        navigate(`/gallery/${orden[indice]}`, {
+            state: { images, index: indice, from: `/gallery/albums/${album.id}`, album: true },
+        });
+    };
+
+    const guardarTitulo = () =>
+        ejecutar(async () => {
+            const detalle = await cambiarTituloAlbum(album.id, titulo.trim() || null);
+            setEditandoTitulo(false);
+            return detalle;
+        }, "No se pudo cambiar el título");
+
+    const quitar = (imageId: number) => {
+        if (!window.confirm("¿Quitar esta imagen del álbum? No se le volverá a proponer a este álbum.")) return;
+        ejecutar(() => rechazarMiembro(album.id, imageId), "No se pudo quitar la imagen");
+    };
+
+    const rechazar = async () => {
+        if (!window.confirm("¿Rechazar el álbum completo? Sus imágenes quedan fuera de los álbumes.")) return;
+        setOcupado(true);
+        try {
+            await rechazarAlbum(album.id);
+            navigate(from, { replace: true });
+        } catch (error) {
+            alert(mensajeError(error, "No se pudo rechazar el álbum"));
+            setOcupado(false);
+        }
+    };
+
+    const abrirMover = async (imageId: number) => {
+        setImagenAMover(imageId);
+        try {
+            const [pendientes, confirmados] = await Promise.all([
+                getAlbums("PENDIENTE", 0, 200, album.tagId),
+                getAlbums("CONFIRMADO", 0, 200, album.tagId),
+            ]);
+            setAlbumesDestino([...confirmados.content, ...pendientes.content].filter(a => a.id !== album.id));
+        } catch (error) {
+            alert(mensajeError(error, "No se pudieron cargar los álbumes"));
+            setImagenAMover(null);
+        }
+    };
+
+    const mover = (destinoId: number) => {
+        const imageId = imagenAMover;
+        if (imageId === null) return;
+        setImagenAMover(null);
+        ejecutar(async () => {
+            await moverMiembro(album.id, imageId, destinoId);
+            return getAlbum(album.id);
+        }, "No se pudo mover la imagen");
+    };
+
+    return (
+        <div className="page-container album-detail-page">
+            <header className="album-detail-header">
+                <button className="back-button" onClick={() => navigate(from)} data-testid="album-detail-back-button">
+                    ← Volver
+                </button>
+
+                <div className="album-detail-title">
+                    {editandoTitulo ? (
+                        <form onSubmit={e => { e.preventDefault(); guardarTitulo(); }} className="album-title-form">
+                            <input
+                                className="pagination-input album-title-input"
+                                value={titulo}
+                                maxLength={255}
+                                placeholder={`Álbum #${album.id}`}
+                                onChange={e => setTitulo(e.target.value)}
+                                autoFocus
+                                data-testid="album-detail-title-input"
+                            />
+                            <button className="save-btn" type="submit" disabled={ocupado} data-testid="album-detail-title-save-button">
+                                Guardar
+                            </button>
+                            <button className="back-button" type="button" onClick={() => { setEditandoTitulo(false); setTitulo(album.titulo || ""); }}>
+                                Cancelar
+                            </button>
+                        </form>
+                    ) : (
+                        <h1 className="player-title">
+                            {tituloAlbum(album)}
+                            {editable && (
+                                <button
+                                    className="album-icon-button"
+                                    onClick={() => setEditandoTitulo(true)}
+                                    disabled={bloqueado}
+                                    title="Editar título"
+                                    data-testid="album-detail-title-edit-button"
+                                >
+                                    ✏️
+                                </button>
+                            )}
+                        </h1>
+                    )}
+                    <p className="album-card-meta">
+                        {album.estado === "PENDIENTE" ? "Pendiente de revisión" : album.estado === "CONFIRMADO" ? "Confirmado" : "Rechazado"}
+                        {" · "}{album.totalImagenes} imágenes · #{album.tagName}
+                        {album.estado === "CONFIRMADO" && album.pendientes > 0 && ` · ${album.pendientes} nueva(s) por revisar`}
+                    </p>
+                </div>
+            </header>
+
+            <div className="album-actions">
+                <button
+                    className="back-button"
+                    onClick={() => verAlbum(0)}
+                    disabled={orden.length === 0 || ordenCambiado}
+                    data-testid="album-detail-view-button"
+                >
+                    ▶ Ver álbum
+                </button>
+                {ordenCambiado && (
+                    <>
+                        <button
+                            className="save-btn"
+                            disabled={ocupado}
+                            onClick={() => ejecutar(() => reordenarAlbum(album.id, orden), "No se pudo guardar el orden")}
+                            data-testid="album-detail-save-order-button"
+                        >
+                            💾 Guardar orden
+                        </button>
+                        <button
+                            className="back-button"
+                            disabled={ocupado}
+                            onClick={() => setOrden(ordenOriginal)}
+                            data-testid="album-detail-discard-order-button"
+                        >
+                            Descartar
+                        </button>
+                    </>
+                )}
+                {album.estado === "PENDIENTE" && (
+                    <button
+                        className="save-btn"
+                        disabled={bloqueado}
+                        onClick={() => ejecutar(() => confirmarAlbum(album.id), "No se pudo confirmar el álbum")}
+                        data-testid="album-detail-confirm-button"
+                    >
+                        ✓ Confirmar álbum
+                    </button>
+                )}
+                {editable && (
+                    <button
+                        className="back-button delete-button"
+                        disabled={bloqueado}
+                        onClick={rechazar}
+                        data-testid="album-detail-reject-button"
+                    >
+                        ✕ Rechazar álbum
+                    </button>
+                )}
+            </div>
+
+            {editable && orden.length > 1 && (
+                <p className="album-hint">Arrastra las imágenes para cambiar el orden de la secuencia.</p>
+            )}
+
+            <div className="album-grid album-member-grid">
+                {orden.map((imageId, indice) => {
+                    const miembro = miembros.get(imageId);
+                    if (!miembro) return null;
+                    const esNueva = album.estado === "CONFIRMADO" && miembro.estado === "PENDIENTE";
+                    const esPortada = album.portadaImageId === imageId;
+                    return (
+                        <div
+                            key={imageId}
+                            className={[
+                                "album-member",
+                                esNueva ? "pendiente" : "",
+                                arrastrando === indice ? "arrastrando" : "",
+                                destinoArrastre === indice && arrastrando !== indice ? "destino" : "",
+                            ].join(" ")}
+                            draggable={editable && !ocupado}
+                            onDragStart={e => { e.dataTransfer.effectAllowed = "move"; setArrastrando(indice); }}
+                            onDragOver={e => { e.preventDefault(); setDestinoArrastre(indice); }}
+                            onDrop={e => { e.preventDefault(); soltar(indice); terminarArrastre(); }}
+                            onDragEnd={terminarArrastre}
+                            data-testid={`album-detail-image-${imageId}`}
+                        >
+                            <div className="album-member-image" onClick={() => !ordenCambiado && verAlbum(indice)}>
+                                <AuthImage imageId={imageId} alt={miembro.title} />
+                                <span className="album-member-position">{indice + 1}</span>
+                                {esPortada && <span className="album-member-cover">⭐ Portada</span>}
+                                {esNueva && <span className="album-badge-pendiente">Nueva</span>}
+                            </div>
+                            {editable && (
+                                <div className="album-member-actions">
+                                    {esNueva && (
+                                        <button
+                                            className="album-icon-button"
+                                            title="Aceptar en el álbum"
+                                            disabled={bloqueado}
+                                            onClick={() => ejecutar(() => aceptarMiembro(album.id, imageId), "No se pudo aceptar la imagen")}
+                                            data-testid={`album-detail-accept-button-${imageId}`}
+                                        >
+                                            ✓
+                                        </button>
+                                    )}
+                                    {!esPortada && (
+                                        <button
+                                            className="album-icon-button"
+                                            title="Usar como portada"
+                                            disabled={bloqueado}
+                                            onClick={() => ejecutar(() => cambiarPortadaAlbum(album.id, imageId), "No se pudo cambiar la portada")}
+                                            data-testid={`album-detail-cover-button-${imageId}`}
+                                        >
+                                            ⭐
+                                        </button>
+                                    )}
+                                    <button
+                                        className="album-icon-button"
+                                        title="Mover a otro álbum"
+                                        disabled={bloqueado}
+                                        onClick={() => abrirMover(imageId)}
+                                        data-testid={`album-detail-move-button-${imageId}`}
+                                    >
+                                        ↔
+                                    </button>
+                                    <button
+                                        className="album-icon-button"
+                                        title="Quitar del álbum"
+                                        disabled={bloqueado}
+                                        onClick={() => quitar(imageId)}
+                                        data-testid={`album-detail-remove-button-${imageId}`}
+                                    >
+                                        🗑
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {imagenAMover !== null && (
+                <div
+                    className="modal-overlay"
+                    onMouseDown={e => { if (e.target === e.currentTarget) setImagenAMover(null); }}
+                >
+                    <div className="tag-modal">
+                        <h3>Mover imagen a otro álbum</h3>
+                        {albumesDestino.length === 0 ? (
+                            <p className="album-empty">No hay otros álbumes de este tag.</p>
+                        ) : (
+                            <div className="album-move-list">
+                                {albumesDestino.map(destino => (
+                                    <button
+                                        key={destino.id}
+                                        className="album-move-option"
+                                        onClick={() => mover(destino.id)}
+                                        data-testid={`album-move-option-${destino.id}`}
+                                    >
+                                        <span>{tituloAlbum(destino)}</span>
+                                        <span className="album-card-meta">
+                                            {destino.estado === "CONFIRMADO" ? "Confirmado" : "Pendiente"} · {destino.totalImagenes} imágenes
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        <div className="modal-footer">
+                            <button className="back-button" onClick={() => setImagenAMover(null)} data-testid="album-move-cancel-button">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default AlbumDetailPage;

@@ -1436,3 +1436,248 @@ button:disabled {
   background-color: #2ecc71;
   color: #000;
 }
+/* --- Álbumes de imágenes --- */
+.album-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 20px;
+}
+
+.album-tab {
+  background: #1f1f1f;
+  color: #ccc;
+  border: 1px solid #333;
+  border-radius: 20px;
+  padding: 8px 20px;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.album-tab.active {
+  background: #3ea6ff;
+  border-color: #3ea6ff;
+  color: black;
+  font-weight: bold;
+}
+
+.album-empty {
+  text-align: center;
+  color: #999;
+  margin: 40px 0;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.album-card {
+  background: #1a1a1a;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.album-card:hover {
+  transform: translateY(-3px);
+}
+
+.album-card-cover,
+.album-member-image {
+  position: relative;
+}
+
+.album-card-cover .thumbnail,
+.album-card-cover .thumbnail-placeholder,
+.album-member-image .thumbnail,
+.album-member-image .thumbnail-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.album-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+}
+
+.album-card-title {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.album-card-meta {
+  color: #999;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.album-badge-pendiente {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #f5a623;
+  color: #111;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 3px 8px;
+  border-radius: 12px;
+}
+
+.album-detail-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.album-detail-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.album-title-form {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 20px 0 8px;
+}
+
+.album-title-input {
+  width: min(400px, 100%);
+  text-align: left;
+}
+
+.album-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.album-hint {
+  text-align: center;
+  color: #888;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.album-member {
+  background: #1a1a1a;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: grab;
+  transition: border-color 0.1s ease, opacity 0.1s ease;
+}
+
+.album-member.pendiente {
+  border-color: #f5a623;
+}
+
+.album-member.arrastrando {
+  opacity: 0.4;
+}
+
+.album-member.destino {
+  border-color: #4caf50;
+}
+
+.album-member-image {
+  cursor: pointer;
+}
+
+.album-member-position {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.album-member-cover {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.album-member-actions {
+  display: flex;
+  justify-content: space-around;
+  padding: 6px;
+}
+
+.album-icon-button {
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.album-icon-button:hover:not(:disabled) {
+  background: #333;
+}
+
+.album-icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.album-move-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 12px 0;
+}
+
+.album-move-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: #262626;
+  color: white;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.album-move-option:hover {
+  border-color: #3ea6ff;
+}
+
+@media (max-width: 600px) {
+  .album-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+
+  .album-detail-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
