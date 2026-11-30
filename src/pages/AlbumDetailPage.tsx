@@ -124,11 +124,14 @@ function AlbumDetailPage() {
     const abrirMover = async (imageId: number) => {
         setImagenAMover(imageId);
         try {
-            const [pendientes, confirmados] = await Promise.all([
-                getAlbums("PENDIENTE", 0, 200, album.tagId),
-                getAlbums("CONFIRMADO", 0, 200, album.tagId),
-            ]);
-            setAlbumesDestino([...confirmados.content, ...pendientes.content].filter(a => a.id !== album.id));
+            // Solo albumes confirmados, de cualquier tag; primero los del mismo tag que este album.
+            const confirmados = await getAlbums("CONFIRMADO", 0, 500);
+            const destinos = confirmados.content.filter(a => a.id !== album.id);
+            const mismoTag = destinos.filter(a => a.tagId === album.tagId);
+            const otrosTags = destinos
+                .filter(a => a.tagId !== album.tagId)
+                .sort((a, b) => a.tagName.localeCompare(b.tagName));
+            setAlbumesDestino([...mismoTag, ...otrosTags]);
         } catch (error) {
             alert(mensajeError(error, "No se pudieron cargar los álbumes"));
             setImagenAMover(null);
@@ -335,7 +338,7 @@ function AlbumDetailPage() {
                     <div className="tag-modal">
                         <h3>Mover imagen a otro álbum</h3>
                         {albumesDestino.length === 0 ? (
-                            <p className="album-empty">No hay otros álbumes de este tag.</p>
+                            <p className="album-empty">No hay otros álbumes confirmados.</p>
                         ) : (
                             <div className="album-move-list">
                                 {albumesDestino.map(destino => (
@@ -347,7 +350,7 @@ function AlbumDetailPage() {
                                     >
                                         <span>{tituloAlbum(destino)}</span>
                                         <span className="album-card-meta">
-                                            {destino.estado === "CONFIRMADO" ? "Confirmado" : "Pendiente"} · {destino.totalImagenes} imágenes
+                                            #{destino.tagName} · {destino.totalImagenes} imágenes
                                         </span>
                                     </button>
                                 ))}
