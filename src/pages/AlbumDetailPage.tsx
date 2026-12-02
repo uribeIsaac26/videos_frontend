@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
     aceptarMiembro,
     cambiarPortadaAlbum,
@@ -16,6 +16,8 @@ import AuthImage from "../components/AuthImage";
 import type { ImageAlbumDetail, ImageAlbumMember, ImageAlbumSummary } from "../types/ImageAlbum";
 import { tituloAlbum } from "../types/ImageAlbum";
 
+const IMAGENES_POR_PAGINA = 20;
+
 function mensajeError(error: unknown, porDefecto: string): string {
     return error instanceof Error ? error.message : porDefecto;
 }
@@ -26,6 +28,8 @@ function AlbumDetailPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const from: string = location.state?.from || "/gallery/albums";
+    const [searchParams, setSearchParams] = useSearchParams();
+    const paginaParam = Number(searchParams.get("page")) || 0;
 
     const [album, setAlbum] = useState<ImageAlbumDetail | null>(null);
     const [orden, setOrden] = useState<number[]>([]);           // copia local para drag and drop
@@ -52,6 +56,20 @@ function AlbumDetailPage() {
             });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [albumId]);
+
+    // Paginacion local: el detalle trae todos los miembros, se muestran de a IMAGENES_POR_PAGINA
+    const totalPaginas = Math.ceil(orden.length / IMAGENES_POR_PAGINA);
+    const pagina = Math.min(paginaParam, Math.max(totalPaginas - 1, 0));
+    const inicioPagina = pagina * IMAGENES_POR_PAGINA;
+
+    useEffect(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }, [pagina]);
+
+    const irAPagina = (nueva: number) => {
+        // replace + state: conserva el "from" para el boton Volver
+        setSearchParams({ page: String(nueva) }, { replace: true, state: location.state });
+    };
 
     const ejecutar = async (accion: () => Promise<ImageAlbumDetail | void>, porDefecto: string) => {
         setOcupado(true);
@@ -93,7 +111,7 @@ function AlbumDetailPage() {
     const verAlbum = (indice: number) => {
         const images = orden.map(imageId => ({ id: imageId, title: miembros.get(imageId)?.title || "", tags: [] }));
         navigate(`/gallery/${orden[indice]}`, {
-            state: { images, index: indice, from: `/gallery/albums/${album.id}`, album: true },
+            state: { images, index: indice, from: `/gallery/albums/${album.id}?page=${pagina}`, album: true },
         });
     };
 
@@ -250,11 +268,15 @@ function AlbumDetailPage() {
             </div>
 
             {editable && orden.length > 1 && (
-                <p className="album-hint">Arrastra las imágenes para cambiar el orden de la secuencia.</p>
+                <p className="album-hint">
+                    Arrastra las imágenes para cambiar el orden de la secuencia
+                    {totalPaginas > 1 ? " (dentro de la página actual)." : "."}
+                </p>
             )}
 
             <div className="album-grid album-member-grid">
-                {orden.map((imageId, indice) => {
+                {orden.slice(inicioPagina, inicioPagina + IMAGENES_POR_PAGINA).map((imageId, posicion) => {
+                    const indice = inicioPagina + posicion;
                     const miembro = miembros.get(imageId);
                     if (!miembro) return null;
                     const esNueva = album.estado === "CONFIRMADO" && miembro.estado === "PENDIENTE";
@@ -329,6 +351,28 @@ function AlbumDetailPage() {
                     );
                 })}
             </div>
+
+            {totalPaginas > 1 && (
+                <div className="pagination-container">
+                    <button
+                        className="pagination-button"
+                        disabled={pagina === 0}
+                        onClick={() => irAPagina(pagina - 1)}
+                        data-testid="album-detail-prev-button"
+                    >
+                        ◀ Anterior
+                    </button>
+                    <span>Página {pagina + 1} de {totalPaginas}</span>
+                    <button
+                        className="pagination-button"
+                        disabled={pagina + 1 >= totalPaginas}
+                        onClick={() => irAPagina(pagina + 1)}
+                        data-testid="album-detail-next-button"
+                    >
+                        Siguiente ▶
+                    </button>
+                </div>
+            )}
 
             {imagenAMover !== null && (
                 <div

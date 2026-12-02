@@ -44,6 +44,7 @@ function AlbumListPage() {
 
     useEffect(() => {
         setCargando(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
         getAlbums(estado, page, ALBUM_PAGE_SIZE, tagId)
             .then(data => {
                 // La pagina quedo vacia (se confirmaron/rechazaron sus albumes): ir a la ultima valida
