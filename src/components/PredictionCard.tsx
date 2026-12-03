@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { VideoTagTemporal } from "../types/VideoTagTemporal";
-import { getTagsByName } from "../api/TagApi";
+import { buildIaPlayerVideos } from "../api/VideoTagTemporalApi";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -16,31 +16,12 @@ function PredictionCard({ prediction, currentPage, allPredictions, index }: Prop
   const navigate = useNavigate();
   const [thumbnailSrc, setThumbnailSrc] = useState<string | null>(null);
 
-const handleClick = async () => {
-
-  const allNames = [...new Set(
-    allPredictions.flatMap(p => p.tagsSuggest.split(',').map(t => t.trim()))
-  )];
-
-const allRealTags = await getTagsByName(allNames, "VIDEO");
-
-console.log(allNames)
-console.log(allRealTags)
-
-  navigate(`/videos/${prediction.videoId}?page=${currentPage}`, {
-    state: {
-      videos: allPredictions.map(p => ({ 
-        id: p.videoId, 
-        title: `Sugerencia IA - ${p.videoId}`,
-        tags: p.tagsSuggest.split(',')
-        .map(t => allRealTags.find(rt => rt.name.toLowerCase() === t.trim().toLowerCase()))
-        .filter(Boolean)
-      })),
-      index,
-      fromIA: true // 👈 Agregamos esta bandera
-    }
-  });
-};
+  const handleClick = async () => {
+    const videos = await buildIaPlayerVideos(allPredictions);
+    navigate(`/videos/${prediction.videoId}?page=${currentPage}`, {
+      state: { videos, index, fromIA: true }
+    });
+  };
 
   useEffect(() => {
     const fetchThumbnail = async () => {

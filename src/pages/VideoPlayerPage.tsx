@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { useState, useEffect } from "react"
 import { addTagsToVideo } from "../api/VideoApi";
+import { buildIaPlayerVideos, getAllVideosPending, IA_PAGE_SIZE } from "../api/VideoTagTemporalApi";
 import { getAllTags } from "../api/TagApi";
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -19,12 +20,12 @@ function VideoPlayerPage() {
 
   const location = useLocation();
   const { videos, index, fromIA, fromDuplicados, totalPages } = location.state || {};
-  // Solo desde la lista de videos se puede pasar de página sin salir del reproductor
+  // Desde la lista de videos se pasa de página en ambos sentidos; desde IA solo hacia adelante
   const fromList = !fromIA && !fromDuplicados;
   const pageNum = Number(page);
   const [loadingPage, setLoadingPage] = useState(false);
   const [noMorePages, setNoMorePages] = useState(false);
-  const canGoNextPage = fromList && !noMorePages && (totalPages === undefined || pageNum < totalPages - 1);
+  const canGoNextPage = (fromList || fromIA) && !noMorePages && (totalPages === undefined || pageNum < totalPages - 1);
   const canGoPrevPage = fromList && pageNum > 0;
 
   const videoUrl = `${API_URL}/api/videos/${id}/video`;
@@ -34,6 +35,11 @@ function VideoPlayerPage() {
     if (tag) params.set("tag", tag);
     return params.toString();
   };
+
+  // Al cambiar de video se vuelve a intentar el paso de página
+  useEffect(() => {
+    setNoMorePages(false);
+  }, [id]);
 
   const [showTagModal, setShowTagModal] = useState(false);
   const [availableTags, setAvailableTags] = useState<any[]>([]);
@@ -74,7 +80,8 @@ function VideoPlayerPage() {
       const updatedVideo = await addTagsToVideo(Number(id), selectedTagIds);
       if (videos) {
         const newVideos = [...videos];
-        newVideos[index] = updatedVideo; // El backend nos devuelve el video con tags
+        // El backend nos devuelve el video con tags; se conservan campos extra (temporalId de IA)
+        newVideos[index] = { ...videos[index], ...updatedVideo };
 
         const currentQuery = searchParams.toString();
 
@@ -147,6 +154,33 @@ function VideoPlayerPage() {
     }
   };
 
+  // Desde IA: los pendientes que siguen al último visto (beforeId), así no se salta ninguno
+  // aunque se hayan confirmado sugerencias de esta página
+  const goToNextIaPage = async () => {
+    const lastTemporalId = videos[videos.length - 1]?.temporalId;
+    if (lastTemporalId === undefined) {
+      setNoMorePages(true);
+      return;
+    }
+    setLoadingPage(true);
+    try {
+      const data = await getAllVideosPending(0, IA_PAGE_SIZE, "id,desc", lastTemporalId);
+      if (!data.content || data.content.length === 0) {
+        setNoMorePages(true);
+        return;
+      }
+      const newVideos = await buildIaPlayerVideos(data.content);
+      navigate(`/videos/${newVideos[0].id}?page=${pageNum + 1}`, {
+        state: { videos: newVideos, index: 0, fromIA: true }
+      });
+    } catch (error) {
+      console.error("Error cargando más predicciones", error);
+      alert("No se pudieron cargar más predicciones");
+    } finally {
+      setLoadingPage(false);
+    }
+  };
+
   const nextVideo = () => {
     if (!videos || loadingPage) return;
 
@@ -157,7 +191,11 @@ function VideoPlayerPage() {
         state: { videos, index: index + 1, fromIA, fromDuplicados, totalPages }
       });
     } else if (canGoNextPage) {
-      goToPage(pageNum + 1, "first");
+      if (fromIA) {
+        goToNextIaPage();
+      } else {
+        goToPage(pageNum + 1, "first");
+      }
     }
   };
 

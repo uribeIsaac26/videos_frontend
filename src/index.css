@@ -1717,3 +1717,10 @@ button:disabled {
     align-items: stretch;
   }
 }
+
+/* Predicciones de IA: lista vacia */
+.ia-predictions-empty {
+    text-align: center;
+    color: #aaa;
+    margin-top: 40px;
+}
