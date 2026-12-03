@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+    ALBUM_PAGE_SIZE,
     aceptarMiembro,
     cambiarPortadaAlbum,
     cambiarTituloAlbum,
@@ -40,6 +41,9 @@ function AlbumDetailPage() {
     const [titulo, setTitulo] = useState("");
     const [imagenAMover, setImagenAMover] = useState<number | null>(null);
     const [albumesDestino, setAlbumesDestino] = useState<ImageAlbumSummary[]>([]);
+    const [paginaMover, setPaginaMover] = useState(0);
+    const [totalPaginasMover, setTotalPaginasMover] = useState(0);
+    const [cargandoDestinos, setCargandoDestinos] = useState(false);
 
     const aplicar = (detalle: ImageAlbumDetail) => {
         setAlbum(detalle);
@@ -139,21 +143,28 @@ function AlbumDetailPage() {
         }
     };
 
-    const abrirMover = async (imageId: number) => {
-        setImagenAMover(imageId);
+    // Pagina del dialogo "mover": albumes confirmados de cualquier tag, mas recientes primero
+    // (paginado en el servidor); se excluye el album actual.
+    const cargarDestinos = async (pagina: number) => {
+        setCargandoDestinos(true);
         try {
-            // Solo albumes confirmados, de cualquier tag; primero los del mismo tag que este album.
-            const confirmados = await getAlbums("CONFIRMADO", 0, 500);
-            const destinos = confirmados.content.filter(a => a.id !== album.id);
-            const mismoTag = destinos.filter(a => a.tagId === album.tagId);
-            const otrosTags = destinos
-                .filter(a => a.tagId !== album.tagId)
-                .sort((a, b) => a.tagName.localeCompare(b.tagName));
-            setAlbumesDestino([...mismoTag, ...otrosTags]);
+            const confirmados = await getAlbums("CONFIRMADO", pagina, ALBUM_PAGE_SIZE);
+            setAlbumesDestino(confirmados.content.filter(a => a.id !== albumId));
+            setPaginaMover(pagina);
+            setTotalPaginasMover(confirmados.totalPages);
         } catch (error) {
             alert(mensajeError(error, "No se pudieron cargar los álbumes"));
             setImagenAMover(null);
+        } finally {
+            setCargandoDestinos(false);
         }
+    };
+
+    const abrirMover = (imageId: number) => {
+        setImagenAMover(imageId);
+        setAlbumesDestino([]);
+        setTotalPaginasMover(0);
+        cargarDestinos(0);
     };
 
     const mover = (destinoId: number) => {
@@ -379,25 +390,56 @@ function AlbumDetailPage() {
                     className="modal-overlay"
                     onMouseDown={e => { if (e.target === e.currentTarget) setImagenAMover(null); }}
                 >
-                    <div className="tag-modal">
+                    <div className="tag-modal album-move-modal">
                         <h3>Mover imagen a otro álbum</h3>
-                        {albumesDestino.length === 0 ? (
+                        {cargandoDestinos ? (
+                            <p className="album-empty">Cargando…</p>
+                        ) : albumesDestino.length === 0 ? (
                             <p className="album-empty">No hay otros álbumes confirmados.</p>
                         ) : (
-                            <div className="album-move-list">
+                            <div className="album-move-grid">
                                 {albumesDestino.map(destino => (
                                     <button
                                         key={destino.id}
                                         className="album-move-option"
                                         onClick={() => mover(destino.id)}
+                                        title={tituloAlbum(destino)}
                                         data-testid={`album-move-option-${destino.id}`}
                                     >
-                                        <span>{tituloAlbum(destino)}</span>
-                                        <span className="album-card-meta">
-                                            #{destino.tagName} · {destino.totalImagenes} imágenes
-                                        </span>
+                                        <div className="album-move-cover">
+                                            {destino.portadaImageId
+                                                ? <AuthImage imageId={destino.portadaImageId} alt={tituloAlbum(destino)} />
+                                                : <div className="thumbnail-placeholder">Sin portada</div>}
+                                        </div>
+                                        <div className="album-move-info">
+                                            <span className="album-card-title">{tituloAlbum(destino)}</span>
+                                            <span className="album-card-meta">
+                                                #{destino.tagName} · {destino.totalImagenes} imágenes
+                                            </span>
+                                        </div>
                                     </button>
                                 ))}
+                            </div>
+                        )}
+                        {totalPaginasMover > 1 && (
+                            <div className="pagination-container album-move-pagination">
+                                <button
+                                    className="pagination-button"
+                                    onClick={() => cargarDestinos(paginaMover - 1)}
+                                    disabled={cargandoDestinos || paginaMover === 0}
+                                    data-testid="album-move-prev-button"
+                                >
+                                    ◀ Anterior
+                                </button>
+                                <span className="pagination-info">Página {paginaMover + 1} de {totalPaginasMover}</span>
+                                <button
+                                    className="pagination-button"
+                                    onClick={() => cargarDestinos(paginaMover + 1)}
+                                    disabled={cargandoDestinos || paginaMover >= totalPaginasMover - 1}
+                                    data-testid="album-move-next-button"
+                                >
+                                    Siguiente ▶
+                                </button>
                             </div>
                         )}
                         <div className="modal-footer">

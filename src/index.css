@@ -1643,31 +1643,67 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.album-move-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 50vh;
+.album-move-modal {
+  max-width: 860px;
+  max-height: 90vh;
+}
+
+.album-move-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
   overflow-y: auto;
+  min-height: 0;
   margin: 12px 0;
 }
 
 .album-move-option {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
   background: #262626;
   color: white;
   border: 1px solid #333;
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 0;
+  overflow: hidden;
   cursor: pointer;
   text-align: left;
 }
 
 .album-move-option:hover {
   border-color: #3ea6ff;
+}
+
+.album-move-cover .thumbnail,
+.album-move-cover .thumbnail-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.album-move-cover .thumbnail {
+  display: block;
+}
+
+.album-move-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.album-move-pagination {
+  margin: 0 0 8px;
+}
+
+@media (max-width: 600px) {
+  .album-move-grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 8px;
+  }
 }
 
 @media (max-width: 600px) {
